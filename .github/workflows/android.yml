@@ -107,10 +107,9 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="$(python scripts/version.py show --field pro_version)"
-          python scripts/package_licenses.py phira-android/app/build/outputs/apk/debug/app-release.apk
-          mkdir -p dist/android
-          cp phira-android/app/build/outputs/apk/release/app-release.apk "dist/android/PhiraPro-v${VERSION}-android-arm64-v8a.apk"
-
+          python scripts/package_licenses.py phira-android/app/build/outputs/apk/debug/app-debug.apk
+          ...
+          cp phira-android/app/build/outputs/apk/debug/app-debug.apk "dist/android/PhiraPro-v${VERSION}-android-arm64-v8a.apk"
       - name: Upload APK
         uses: actions/upload-artifact@v7.0.1
         with:
