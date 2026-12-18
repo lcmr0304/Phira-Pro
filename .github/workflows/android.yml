@@ -93,13 +93,13 @@ jobs:
           PHIRA_PRO_KEYSTORE_PASSWORD: android
           PHIRA_PRO_KEY_ALIAS: androiddebugkey
           PHIRA_PRO_KEY_PASSWORD: android
-        run: ./gradlew assembleRelease --no-daemon
+        run: ./gradlew assembleDebug --no-daemon
 
       - name: Verify APK signature
         working-directory: phira-android
         run: |
           set -e
-          APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
           SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
           "$SDK/build-tools/35.0.0/apksigner" verify --print-certs "$APK"
 
@@ -107,7 +107,7 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="$(python scripts/version.py show --field pro_version)"
-          python scripts/package_licenses.py phira-android/app/build/outputs/apk/release/app-release.apk
+          python scripts/package_licenses.py phira-android/app/build/outputs/apk/debug/app-release.apk
           mkdir -p dist/android
           cp phira-android/app/build/outputs/apk/release/app-release.apk "dist/android/PhiraPro-v${VERSION}-android-arm64-v8a.apk"
 
