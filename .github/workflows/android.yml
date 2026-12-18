@@ -1,6 +1,5 @@
 name: Build Android APK
 
-# 可单独手动构建，也可由 Release 工作流调用；日常 push 不触发。
 on:
   workflow_dispatch:
   workflow_call:
@@ -9,15 +8,6 @@ on:
         description: Commit to build; empty uses the triggering ref
         type: string
         default: ''
-    secrets:
-      PHIRA_PRO_KEYSTORE_BASE64:
-        required: true
-      PHIRA_PRO_KEYSTORE_PASSWORD:
-        required: true
-      PHIRA_PRO_KEY_ALIAS:
-        required: true
-      PHIRA_PRO_KEY_PASSWORD:
-        required: true
 
 jobs:
   apk:
@@ -51,8 +41,6 @@ jobs:
       - name: Verify refresh-rate selection and request recovery
         run: python scripts/verify_android_refresh_rate.py
 
-      # runner 预装了 Android SDK / cmdline-tools，这里只用它的 sdkmanager 补齐
-      # 需要的 platform / build-tools / NDK，避免依赖第三方 setup action。
       - name: Install Android SDK components
         run: |
           set -e
@@ -64,14 +52,12 @@ jobs:
           "$SDKMGR" --install "platforms;android-35" "build-tools;35.0.0" "platform-tools" "ndk;27.2.12479018"
           echo "ANDROID_NDK_HOME=$SDK/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
-      # rust-toolchain.toml 锁定了 nightly-2026-01-01；cargo-ndk 用默认工具链安装。
       - name: Set up Rust
         run: |
           rustup toolchain install
           rustup target add aarch64-linux-android
           cargo install cargo-ndk --locked
 
-      # Rust 冷编译很慢，FFmpeg 静态库也要从 GitHub 下载，缓存能省掉大部分时间。
       - name: Cache
         uses: actions/cache@v6.1.0
         with:
@@ -88,30 +74,27 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x phira-android/gradlew
 
-  - name: 生成调试签名密钥库
-  run: |
-    set -e
-    keytool -genkeypair -v \
-      -keystore "$RUNNER_TEMP/keystore.jks" \
-      -alias androiddebugkey \
-      -storepass android \
-      -keypass android \
-      -keyalg RSA -keysize 2048 -validity 10000 \
-      -dname "CN=Android Debug,O=Android,C=US"
-    ls -l "$RUNNER_TEMP/keystore.jks"
+      - name: Generate debug keystore
+        run: |
+          set -e
+          keytool -genkeypair -v \
+            -keystore "$RUNNER_TEMP/keystore.jks" \
+            -alias androiddebugkey \
+            -storepass android \
+            -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+          ls -l "$RUNNER_TEMP/keystore.jks"
 
-      # 一条命令完成：cargo-ndk 编 libphira.so（Gradle 里的 cargoNdkBuild 任务）
-      # → 复用仓库 assets → 打包并用 Secret 注入的密钥签名。
       - name: Build release APK
         working-directory: phira-android
         env:
           PHIRA_PRO_KEYSTORE_PATH: ${{ runner.temp }}/keystore.jks
           PHIRA_PRO_KEYSTORE_PASSWORD: android
           PHIRA_PRO_KEY_ALIAS: androiddebugkey
-          PHIRA_PRO_KEY_PASSWORD: androidPHIRA_PRO_KEY_PASSWORD }}
+          PHIRA_PRO_KEY_PASSWORD: android
         run: ./gradlew assembleRelease --no-daemon
 
-      # 确认签名真的生效：若密钥缺失，Gradle 会产出未签名 APK，这一步让它显式失败
       - name: Verify APK signature
         working-directory: phira-android
         run: |
